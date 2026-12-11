@@ -196,7 +196,7 @@ const Preview: React.FC = () => {
       // =============================
       else {
         const { data } = await api.get(
-          `/api/project/preview/${projectId}`
+          `/api/project/published/${projectId}`
         );
 
         const codeFromApi = data?.data?.code;

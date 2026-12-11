@@ -270,7 +270,7 @@ import { Loader2Icon } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import Footer from "../components/Footer";
-import axios from "axios";
+import api from "@/configs/axios";
 
 const Community: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
@@ -284,7 +284,7 @@ const Community: React.FC = () => {
     try {
       setLoading(true);
 
-      const { data } = await axios.get("https://sitebuilder-5dsm.vercel.app/api/project/published");
+      const { data } = await api.get("/api/project/published");
 
       const fetchedProjects = (data?.data?.projects ?? []).map(
         (p: any) => ({
@@ -326,6 +326,10 @@ const Community: React.FC = () => {
                   typeof project.userId === "string"
                     ? "User"
                     : project.userId?.name || "User";
+                const previewCode =
+                  project.current_code ??
+                  project.versions?.[project.versions.length - 1]?.code ??
+                  "";
 
                 return (
                   <Link
@@ -336,9 +340,9 @@ const Community: React.FC = () => {
                   >
                     {/* PREVIEW */}
                     <div className="relative w-full h-40 bg-gray-900 overflow-hidden border-b border-gray-800">
-                      {project.current_code ? (
+                      {previewCode ? (
                         <iframe
-                          srcDoc={project.current_code}
+                          srcDoc={previewCode}
                           className="absolute top-0 left-0 w-[1200px] h-[880px] origin-top-left pointer-events-none"
                           style={{ transform: "scale(0.25)" }}
                           sandbox="allow-scripts allow-same-origin"
