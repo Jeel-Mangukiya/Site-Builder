@@ -4,7 +4,7 @@
 // import WebsiteProjectModel from "../models/websiteProject.model.js";
 // import ConversationModel from "../models/conversation.model.js";
 // import User from "../models/user.model.js";
-// import openai from "../configs/openai.js";
+// import openai, { AI_MODEL, cleanGeneratedHtml } from "../configs/openai.js";
 // import VersionModel from "../models/version.model.js";
 
 
@@ -485,7 +485,7 @@ import { getUserById } from "../services/auth.service.js";
 import WebsiteProjectModel from "../models/websiteProject.model.js";
 import ConversationModel from "../models/conversation.model.js";
 import User from "../models/user.model.js";
-import openai from "../configs/openai.js";
+import openai, { AI_MODEL, cleanGeneratedHtml } from "../configs/openai.js";
 import VersionModel from "../models/version.model.js";
 
 const getSingleParam = (value: string | string[] | undefined) =>
@@ -545,7 +545,7 @@ export const makeRevision = async (req: AuthRequest, res: Response) => {
 
     /* ---- Enhance prompt ---- */
     const enhanceRes = await openai.chat.completions.create({
-      model: "arcee-ai/trinity-large-preview:free",
+      model: AI_MODEL,
       messages: [
         {
           role: "system",
@@ -567,7 +567,7 @@ export const makeRevision = async (req: AuthRequest, res: Response) => {
 
     /* ---- Generate updated code ---- */
     const codeRes = await openai.chat.completions.create({
-      model: "arcee-ai/trinity-large-preview:free",
+      model: AI_MODEL,
       messages: [
         {
           role: "system",
@@ -582,11 +582,12 @@ Requested change: "${enhancedPrompt}"`,
       ],
     });
 
-    const rawCode = codeRes.choices[0].message.content || "";
-    const cleanedCode = rawCode
-      .replace(/```[a-z]*\n?/gi, "")
-      .replace(/```/g, "")
-      .trim();
+    const cleanedCode = cleanGeneratedHtml(
+      codeRes.choices[0].message.content || ""
+    );
+    if (!cleanedCode) {
+      throw new Error("AI model returned empty HTML output");
+    }
 
     const version = await VersionModel.create({
       code: cleanedCode,

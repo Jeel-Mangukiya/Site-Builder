@@ -433,11 +433,12 @@
 
 import { Response } from "express";
 import mongoose from "mongoose";
+import { waitUntil } from "@vercel/functions";
 import User from "../models/user.model.js";
 import WebsiteProjectModel from "../models/websiteProject.model.js";
 import ConversationModel, { Role } from "../models/conversation.model.js";
 import VersionModel from "../models/version.model.js";
-import openai from "../configs/openai.js";
+import openai, { AI_MODEL, cleanGeneratedHtml } from "../configs/openai.js";
 import { AuthRequest } from "../types/auth.types.js";
 import { getUserById } from "../services/auth.service.js";
 
@@ -518,18 +519,11 @@ export const createUserProject = async (req: AuthRequest, res: Response) => {
       projectId: project._id,
     });
 
-    // Immediate response
-    res.status(200).json({
-      success: true,
-      message: "Project created successfully",
-      data: { projectId: project._id.toString() },
-    });
-
-    // Background AI generation
-    (async () => {
+    // Keep serverless execution alive on Vercel after sending immediate response
+    const backgroundGeneration = (async () => {
       try {
         const enhanceRes = await openai.chat.completions.create({
-          model: "arcee-ai/trinity-large-preview:free",
+          model: AI_MODEL,
           messages: [
             {
               role: "system",
@@ -550,7 +544,7 @@ export const createUserProject = async (req: AuthRequest, res: Response) => {
         });
 
         const codeRes = await openai.chat.completions.create({
-          model: "arcee-ai/trinity-large-preview:free",
+          model: AI_MODEL,
           messages: [
             {
               role: "system",
@@ -561,11 +555,12 @@ export const createUserProject = async (req: AuthRequest, res: Response) => {
           ],
         });
 
-        const rawCode = codeRes.choices[0].message.content || "";
-        const cleanCode = rawCode
-          .replace(/```[a-z]*\n?/gi, "")
-          .replace(/```/g, "")
-          .trim();
+        const cleanCode = cleanGeneratedHtml(
+          codeRes.choices[0].message.content || ""
+        );
+        if (!cleanCode) {
+          throw new Error("AI model returned empty HTML output");
+        }
 
         const version = await VersionModel.create({
           code: cleanCode,
@@ -584,11 +579,30 @@ export const createUserProject = async (req: AuthRequest, res: Response) => {
             "I've created your website! You can now preview it and request changes.",
           projectId: project._id,
         });
-      } catch (bgError) {
+      } catch (bgError: any) {
         console.error("Background project creation error:", bgError);
+        try {
+          await ConversationModel.create({
+            role: Role.assistant,
+            content: `Generation failed: ${
+              bgError?.message || "Unable to generate website"
+            }. Please try sending a revision prompt below.`,
+            projectId: project._id,
+          });
+        } catch (convError) {
+          console.error("Failed to record generation error message:", convError);
+        }
         // await User.findByIdAndUpdate(userId, { $inc: { credits: 3 } });
       }
     })();
+
+    waitUntil(backgroundGeneration);
+
+    return res.status(200).json({
+      success: true,
+      message: "Project created successfully",
+      data: { projectId: project._id.toString() },
+    });
   } catch (error: any) {
     return res.status(500).json({
       success: false,

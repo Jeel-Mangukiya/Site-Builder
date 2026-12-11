@@ -544,13 +544,15 @@ const Projects: React.FC = () => {
         throw new Error("Invalid project response");
       }
 
+      const conversations =
+        apiProject.conversation ??
+        apiProject.conversations ??
+        [];
+
       const normalizedProject: Project = {
         ...apiProject,
         id: apiProject.id || apiProject._id || projectId || "",
-        conversation:
-          apiProject.conversation ??
-          apiProject.conversations ??
-          [],
+        conversation: conversations,
         versions: (apiProject.versions ?? []).map((v: any) => ({
           id: v.id || v._id,
           timestamp: v.timestamp,
@@ -562,8 +564,14 @@ const Projects: React.FC = () => {
           "",
       };
 
+      const lastMessage = conversations[conversations.length - 1];
+      const generationFailed =
+        !normalizedProject.current_code &&
+        lastMessage?.role === "assistant" &&
+        lastMessage?.content?.startsWith("Generation failed:");
+
       setProject(normalizedProject);
-      setIsGenerating(!normalizedProject.current_code);
+      setIsGenerating(!normalizedProject.current_code && !generationFailed);
       setLoading(false);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error.message);
@@ -640,12 +648,19 @@ const Projects: React.FC = () => {
     fetchProject();
   }, [user, projectId]);
 
+  const lastConversationMessage =
+    project?.conversation?.[project.conversation.length - 1];
+  const hasGenerationFailed =
+    !project?.current_code &&
+    lastConversationMessage?.role === "assistant" &&
+    lastConversationMessage?.content?.startsWith("Generation failed:");
+
   useEffect(() => {
-    if (!project?.current_code) {
+    if (!project?.current_code && !hasGenerationFailed) {
       const id = setInterval(fetchProject, 10000);
       return () => clearInterval(id);
     }
-  }, [project?.current_code]);
+  }, [project?.current_code, hasGenerationFailed]);
 
   /* =========================
      UI STATES
