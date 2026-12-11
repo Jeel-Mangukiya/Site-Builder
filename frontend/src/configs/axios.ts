@@ -13,15 +13,27 @@
 
 import axios from "axios";
 
-const baseURL =
-   import.meta.env.VITE_BASEURL || "http://localhost:3000";
+export const AUTH_TOKEN_KEY = "auth_session_token";
+
+const baseURL = (
+  import.meta.env.VITE_BASEURL || "http://localhost:3000"
+).replace(/\/+$/, "");
 
 const api = axios.create({
   baseURL,
   withCredentials: true,
-   headers: {
+  headers: {
     "Content-Type": "application/json",
   },
+});
+
+api.interceptors.request.use((config) => {
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 
 export default api;

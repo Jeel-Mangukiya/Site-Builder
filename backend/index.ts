@@ -109,27 +109,48 @@ import cookieParser from "cookie-parser";
 const app = express();
 
 /* ---------------- CORS ---------------- */
-const corsOptions = {
-  origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-    const allowedOrigins = [
-      "https://sitebuilder-rouge.vercel.app",
-      ...(process.env.TRUSTED_ORIGINS || "")
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ];
+const normalizeOrigin = (value: string) => value.trim().replace(/\/+$/, "");
 
-    const isLocalhost = !!origin && /^http:\/\/localhost:\d+$/.test(origin);
-    if (!origin || isLocalhost || allowedOrigins.includes(origin)) {
+const envOrigins = [process.env.TRUSTED_ORIGINS, process.env.TRUSTED_ORIGIN]
+  .filter(Boolean)
+  .flatMap((raw) => (raw || "").split(","))
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    "https://site-builder-nu-tawny.vercel.app",
+    "https://site-builder-jeelmangukiya555-5409s-projects.vercel.app",
+    "https://site-builder-git-main-jeelmangukiya555-5409s-projects.vercel.app",
+    "https://sitebuilder-rouge.vercel.app",
+    ...envOrigins,
+  ])
+);
+
+const corsOptions: cors.CorsOptions = {
+  origin: (origin, callback) => {
+    const normalizedOrigin = origin ? normalizeOrigin(origin) : undefined;
+    const isLocalhost =
+      !!normalizedOrigin && /^http:\/\/localhost:\d+$/.test(normalizedOrigin);
+
+    if (
+      !normalizedOrigin ||
+      isLocalhost ||
+      allowedOrigins.includes(normalizedOrigin)
+    ) {
       return callback(null, true);
     }
 
-    return callback(new Error("Not allowed by CORS"));
+    console.warn(`[CORS] Blocked origin: ${origin}`);
+    return callback(null, false);
   },
   credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
 };
 
 app.use(cors(corsOptions));
+app.options("/{*splat}", cors(corsOptions));
 app.use(express.json({ limit: "50mb" }));
 app.use(cookieParser());
 

@@ -673,8 +673,17 @@ import React, {
   useEffect,
   useState,
 } from "react";
-import api from "@/configs/axios";
+import api, { AUTH_TOKEN_KEY } from "@/configs/axios";
 import { toast } from "sonner";
+
+const persistSessionToken = (token?: string | null) => {
+  if (typeof window === "undefined") return;
+  if (token) {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+};
 
 /* ===============================
    Types
@@ -744,7 +753,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       return false;
     } catch (error: any) {
       const status = error?.response?.status;
-      if (![401, 403].includes(status)) {
+      if (status === 401 || status === 403) {
+        persistSessionToken(null);
+      } else {
         console.error("refreshUser error:", error);
       }
       setUser(null);
@@ -767,6 +778,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       if (res.data?.success && res.data?.data?.user) {
+        persistSessionToken(res.data?.data?.session?.token);
         setUser(res.data.data.user);
         toast.success("Signed in successfully");
         return;
@@ -795,6 +807,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       if (res.data?.success && res.data?.data?.user) {
+        persistSessionToken(res.data?.data?.session?.token);
         setUser(res.data.data.user);
         toast.success("Account created successfully");
         return;
@@ -858,6 +871,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
       if (res.data?.success) {
+        persistSessionToken(null);
         setUser(null);
         toast.success("Account deleted permanently");
         return;
@@ -876,6 +890,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const signOut = async () => {
     try {
       await api.post("/api/auth/signout");
+      persistSessionToken(null);
       setUser(null);
       toast.success("Signed out successfully");
     } catch (error: any) {

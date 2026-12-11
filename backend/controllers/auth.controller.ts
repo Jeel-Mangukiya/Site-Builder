@@ -29,6 +29,19 @@ import {
 import { deleteUserAccount } from "../services/auth.service";
 import Account from "../models/account.model.js";
 
+const isProductionEnv =
+  process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+
+const getSessionCookieOptions = (expires?: Date) => ({
+  httpOnly: true,
+  secure: isProductionEnv,
+  sameSite: (isProductionEnv ? "none" : "lax") as "none" | "lax",
+  path: "/",
+  ...(expires
+    ? { expires, maxAge: 30 * 24 * 60 * 60 * 1000 }
+    : {}),
+});
+
 // Delete account (authenticated)
 export const deleteAccount = async (req: AuthRequest, res: Response) => {
   try {
@@ -87,12 +100,7 @@ export const deleteAccount = async (req: AuthRequest, res: Response) => {
     await deleteUserAccount(req.userId);
 
     // Clear auth cookie
-    res.clearCookie("auth_session", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      path: "/",
-    });
+    res.clearCookie("auth_session", getSessionCookieOptions());
 
     return res.status(200).json({
       success: true,
@@ -151,14 +159,7 @@ export const signUp = async (
     );
 
     // Set session cookie
-    res.cookie("auth_session", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      path: "/",
-      expires: expiresAt,
-      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in milliseconds
-    });
+    res.cookie("auth_session", token, getSessionCookieOptions(expiresAt));
 
     return res.status(201).json({
       success: true,
@@ -218,14 +219,7 @@ export const signIn = async (
     );
 
     // Set session cookie
-    res.cookie("auth_session", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      path: "/",
-      expires: expiresAt,
-      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days in milliseconds
-    });
+    res.cookie("auth_session", token, getSessionCookieOptions(expiresAt));
 
     return res.status(200).json({
       success: true,
@@ -269,12 +263,7 @@ export const signOut = async (req: AuthRequest, res: Response) => {
     }
 
     // Clear cookie
-    res.clearCookie("auth_session", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      path: "/",
-    });
+    res.clearCookie("auth_session", getSessionCookieOptions());
 
     return res.status(200).json({
       success: true,
